@@ -248,6 +248,12 @@ main{padding-top:2px}
 .dc.today span{color:var(--ink)}
 .dc.miss i{border-color:#fb7185;color:#fb7185}
 .dc:active i{transform:scale(.9)}
+.tip .x{border:0;background:none;color:var(--mute);font-size:.9rem;padding:6px;cursor:pointer}
+.nlist{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.nrow{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin:0;cursor:pointer}
+.nrow input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--s2);margin:0}
+.nrow b{display:block;font-size:.9rem;color:var(--ink)}.nrow small{display:block;font-size:.74rem;color:var(--mute)}
+.warnbox{background:rgba(255,180,0,.1);border:1px solid rgba(255,180,0,.3);border-radius:12px;padding:8px 12px;font-size:.82rem;margin:10px 0 0}
 .mqcard{display:flex;align-items:stretch;gap:8px;margin-bottom:10px;position:relative;cursor:pointer}
 .mqcard>div{flex:1;text-align:center;padding:10px 4px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .mqcard i{font-style:normal;display:block;font-size:1.1rem}.mqcard b{display:block;font-size:1.3rem;font-weight:800}.mqcard small{display:block;font-size:.66rem;color:var(--mute);line-height:1.25}
@@ -683,6 +689,7 @@ function vHoy(){
   const [ti,tt]=tipOfDay(pos);
   h+=`<div class="tip" onclick="go('guia')"><span>${ti}</span><div>${tt}</div><b>›</b></div>`;
   const A=todayAct(pos);
+  if(!nset().on&&!localStorage.getItem('plan21k_nhide'))h+=`<div class="tip" onclick="notifDlg()"><span>🔔</span><div><b>Activa los avisos</b><br><small class="mute">Qué toca hoy, pre y post entreno</small></div><button class="x" onclick="event.stopPropagation();localStorage.setItem('plan21k_nhide',1);render()" aria-label="Ocultar">✕</button></div>`;
   if(A)h+=`<button class="gobtn ${A.done?'is-done':''}" onclick="${A.f}"><i>${A.i}</i><div><b>${A.t}</b><small>${A.s}</small></div><em>›</em></button>`;
   $('#app').innerHTML=h;
 }
@@ -827,7 +834,7 @@ function endSess(e){e&&e.stopPropagation();TM.sess=null;TM.run=6;TM.walk=1;rende
 function finishSess(auto){
   clearInterval(TM.int);TM.on=false;try{wake&&wake.release()}catch(e){}
   const id=TM.sess.id,min=Math.max(1,Math.round(TM.tot/60));TM.sess=null;TM.run=6;TM.walk=1;
-  if(auto){beep(880,.25);setTimeout(()=>beep(1100,.25),280);setTimeout(()=>beep(1320,.5),560);vib([300,120,300,120,600]);bigConfetti()}
+  if(auto){localNote('🏁 ¡Sesión completa!','Abre la app para registrarla ('+min+' min).','tm');beep(880,.25);setTimeout(()=>beep(1100,.25),280);setTimeout(()=>beep(1320,.5),560);vib([300,120,300,120,600]);bigConfetti()}
   render();setTimeout(()=>openLog(id,{min}),auto?600:0);
 }
 function goTimer(r,w){if(!TM.on){TM.run=r;TM.walk=w}go('timer')}
@@ -860,8 +867,8 @@ function tick(){
   const now=Date.now();TM.left=Math.max(0,(TM.end-now)/1000);TM.tot=(now-TM.start)/1000;
   if(TM.left<=0){
     if(TM.sess&&(TM.walk<=0||(TM.sess.goal&&TM.tot>=TM.sess.goal-1))){finishSess(true);return}
-    if(TM.phase==='run'){TM.phase='walk';TM.end=now+TM.walk*60000;TM.dur=TM.walk*60;beep(500,.5);vib([200,100,200]);flash('var(--ok)')}
-    else{TM.phase='run';TM.round++;TM.end=now+TM.run*60000;TM.dur=TM.run*60;beep(880,.5);vib([500]);flash('var(--acc)')}
+    if(TM.phase==='run'){TM.phase='walk';TM.end=now+TM.walk*60000;TM.dur=TM.walk*60;beep(500,.5);vib([200,100,200]);flash('var(--ok)');localNote('🚶 ¡Camina!',TM.sess&&TM.sess.tr&&TM.sess.tr.vw?fmt(TM.sess.tr.vw)+' km/h · '+TM.walk+' min':TM.walk+' min','tm')}
+    else{TM.phase='run';TM.round++;TM.end=now+TM.run*60000;TM.dur=TM.run*60;beep(880,.5);vib([500]);flash('var(--acc)');localNote('🏃 ¡Trota! Bloque '+TM.round,TM.sess&&TM.sess.tr?fmt(TM.sess.tr.vr)+' km/h · '+TM.run+' min':TM.run+' min','tm')}
     TM.left=(TM.end-now)/1000;
   }
   if(tab==='timer'&&$('#tt')){$('#tt').textContent=mmss(Math.ceil(TM.left));const p=$('#tph');p.className='tmode '+TM.phase;p.textContent=TM.phase==='run'?'🏃 TROTA':'🚶 CAMINA';$('#tRingW').className='tring '+TM.phase;$('#tProg').style.strokeDashoffset=553*(1-TM.left/TM.dur);$('#tinfo').textContent=sInfo();const sp=$('#tspd');if(sp&&sp.dataset.ph!==TM.phase){sp.dataset.ph=TM.phase;sp.innerHTML=spdTxt(TM.phase);sp.classList.remove('pop');void sp.offsetWidth;sp.classList.add('pop')}}
@@ -946,7 +953,7 @@ function vMas(){
   h+=acc('⚙️','Ajustes',user?'☁️ '+esc(user.email):'⚠️ Sin cuenta',`
    <label style="margin-top:0">🏁 Fecha de la carrera</label><div class="row"><input type="date" id="rd" value="${iso(raceDate()||new Date())}"><button class="btn sm" onclick="setRace($('#rd').value)">Guardar</button></div>
    <label>Lunes de inicio</label><div class="row"><input type="date" id="st" value="${S.start||nextMonday()}"><button class="btn sm" onclick="setStart()">Guardar</button></div>
-   <div class="cta wrap"><button class="btn sec sm" onclick="mqDlg()">🛞 Mi máquina</button><button class="btn sec sm" onclick="pickTheme()">🎨 Colores</button><button class="btn sec sm" onclick="accountDlg()">☁️ Cuenta</button><button class="btn sec sm" onclick="exportD()">⬇️ Exportar</button><button class="btn sec sm" onclick="$('#imp').click()">⬆️ Importar</button><input type="file" id="imp" accept="application/json" hidden onchange="importD(this)"></div>
+   <div class="cta wrap"><button class="btn sec sm" onclick="notifDlg()">🔔 Avisos</button><button class="btn sec sm" onclick="mqDlg()">🛞 Mi máquina</button><button class="btn sec sm" onclick="pickTheme()">🎨 Colores</button><button class="btn sec sm" onclick="accountDlg()">☁️ Cuenta</button><button class="btn sec sm" onclick="exportD()">⬇️ Exportar</button><button class="btn sec sm" onclick="$('#imp').click()">⬆️ Importar</button><input type="file" id="imp" accept="application/json" hidden onchange="importD(this)"></div>
    <label>Animaciones</label><div class="seg" style="margin:0">${[['auto','Auto'],['full','Completas'],['lite','Ahorro']].map(([k,l])=>`<button class="${(localStorage.getItem('plan21k_perf')||'auto')===k?'on':''}" onclick="setPerf('${k}')">${l}</button>`).join('')}</div>
    <button class="btn acc sm" style="margin-top:12px" onclick="if(confirm('¿Borrar TODO el progreso?')){S={start:null,log:{},sets:{},theme:S.theme};save();render()}">Reiniciar progreso</button>`);
   $('#app').innerHTML=h;
@@ -996,8 +1003,60 @@ async function push(){
   if(!user||!sb)return;if(!navigator.onLine){setSync('offline');return}
   setSync('sync');
   const {error}=await sb.from('plan21k_state').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});
-  if(error){console.warn(error);setSync('err')}else{localStorage.setItem('plan21k_pushed',String(S._ts||0));setSync('ok')}
+  if(error){console.warn(error);setSync('err')}else{localStorage.setItem('plan21k_pushed',String(S._ts||0));setSync('ok');syncNotifs()}
 }
+/* ---------- NOTIFICACIONES ---------- */
+const VAPID='BAV7aetkLyPFXEEnrIBzJfvcgZsUN49wokx1yQBzRU73o9jLuFzRDSzK4QBx7lEFve5hK8LzHAVou03u490kAUw';
+const NDEF={on:false,hr:'18:00',dom:'07:00',am:'07:00',dia:true,pre:true,post:true,sab:true,racha:true};
+const nset=()=>({...NDEF,...(S.notif||{})});
+const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function b64u(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
+async function localNote(title,body,tag){try{if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;const r=await navigator.serviceWorker.ready;r.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png',vibrate:[300,100,300],renotify:true})}catch(e){}}
+async function subscribePush(){
+  const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('perm');
+  const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+  if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=sub.toJSON();const {error}=await sb.from('plan21k_push').upsert({endpoint:j.endpoint,user_id:user.id,p256dh:j.keys.p256dh,auth:j.keys.auth});if(error)throw error}
+const at=(d,hm,addMin=0)=>{const [h,m]=hm.split(':').map(Number),x=new Date(d);x.setHours(h,m+addMin,0,0);return x};
+function planNotifs(){
+  const N=nset(),out=[];if(!S.start)return out;const now=Date.now(),st=parseD(S.start),K=streak();
+  const add=(when,title,body,tag)=>{if(+when>now+60e3)out.push({at:when.toISOString(),title,body,tag})};
+  for(let i=0;i<14;i++){const d=today0();d.setDate(d.getDate()+i);
+    const diff=Math.round((d-st)/864e5);if(diff<0)continue;const w=Math.floor(diff/7)+1,o=((diff%7)+7)%7;if(w>NW)break;
+    const W=PLAN[w-1],k=DOWKEY[o],s=k&&W[k];
+    // sábado: cena previa a la tirada del domingo
+    if(o===5&&N.sab){const sd=W.dom;if(sd&&sd.type==='run'&&!(S.log[w+'-dom']||{}).done)add(at(d,'19:00'),`🍝 Cena previa a la tirada (${fmt(sd.km)} km)`,'Pasta con tomate y pollo, o arroz + pechuga + papa cocida. ❌ Alcohol, picante y frituras.','sab');}
+    if(!s||s.type==='descanso')continue;const id=w+'-'+k,done=!!(S.log[id]||{}).done;if(done)continue;
+    const hr=o===6?N.dom:N.hr,tr=tread(s),dur=s.type==='run'?(goalMin(s)||Math.round(s.km*8)):30,nm=sIcon(s)+' '+sTitle(s),hh=hr;
+    const am=at(d,N.am),lim=at(d,hr,s.type==='run'&&s.km>=9?-120:-75);if(N.dia)add(am<lim?am:lim,`Hoy toca: ${nm}`,[s.type==='run'&&s.t?'~'+s.t+' min':'',tr?'🛞 '+fmt(tr.vr)+' km/h · incl. '+fmt(tr.inc):'','a las '+hh].filter(Boolean).join(' · '),'dia');
+    if(N.pre){const long=s.type==='run'&&s.km>=9;
+      if(long)add(at(d,hr,-90),'🥣 Desayuno pre-tirada (1 h 30 antes)','2 panes con mermelada o miel + guineo + café, o 1 taza de avena con miel y fruta.'+(dur>60?' Lleva gel o gomitas para el min 40–45.':''),'pre');
+      else add(at(d,hr,-45),'🍌 Pre-entreno (30–60 min antes)','1 guineo maduro, o 1–2 tostadas con miel + agua.','pre');}
+    if(N.post){const tarde=+hr.split(':')[0]>=12;add(at(d,hr,dur+15),'🍳 Post-entreno: come en menos de 1 hora',tarde?'Arroz, papa o pasta + pollo, carne, pescado o atún + ensalada. 💧 Hidrátate.':'2–3 huevos + 2 panes o tortillas + fruta. 💧 Hidrátate.','post');}
+    if(N.racha&&K.cur>0&&i===0)add(at(d,'21:00'),`🔥 No pierdas tu racha de ${K.cur}`,`Aún no marcas ${nm} de hoy. Si ya entrenaste, márcalo en la app.`,'racha');
+    else if(N.racha&&i>0)add(at(d,'21:00'),'🔥 ¿Ya entrenaste hoy?',`Marca ${nm} para mantener tu racha.`,'racha');
+  }
+  return out}
+let notT=null;
+function syncNotifs(){clearTimeout(notT);notT=setTimeout(async()=>{const N=nset();if(!user||!sb||!N.on)return;
+  try{await sb.from('plan21k_notif').delete().eq('user_id',user.id).eq('sent',false);const L=planNotifs();if(L.length)await sb.from('plan21k_notif').insert(L)}catch(e){console.warn(e)}},800)}
+function notifDlg(){const N=nset();
+  if(!canPush()){$('#dlgBody').innerHTML=`<h2 style="margin:0 0 8px">🔔 Avisos</h2><p class="mute">Este navegador no permite notificaciones. Instala la app desde Chrome (⋮ → Instalar app) y vuelve a intentarlo.</p><div class="row"><div class="grow"></div><button class="btn" onclick="$('#dlg').close()">Ok</button></div>`;$('#dlg').showModal();return}
+  const sw=(k,t,d)=>`<label class="nrow"><input type="checkbox" data-k="${k}" ${N[k]?'checked':''}><div><b>${t}</b><small>${d}</small></div></label>`;
+  $('#dlgBody').innerHTML=`<h2 style="margin:0 0 4px">🔔 Avisos</h2><div class="mute" style="font-size:.85rem">Te llegan aunque la app esté cerrada.</div>
+   ${user?'':'<p class="warnbox">⚠️ Necesitas entrar con tu cuenta para recibir avisos con la app cerrada.</p>'}
+   <div class="row"><div class="grow"><label>Entreno Mar/Jue/Vie</label><input type="time" id="nhr" value="${N.hr}"></div><div class="grow"><label>Tirada del domingo</label><input type="time" id="ndom" value="${N.dom}"></div></div>
+   <label>Recordatorio del día</label><input type="time" id="nam" value="${N.am}">
+   <div class="nlist">${sw('dia','🏃 Qué toca hoy','A la hora del recordatorio, con velocidad e inclinación')}${sw('pre','🍌 Pre-entreno','45 min antes · 1 h 30 antes de la tirada larga')}${sw('post','🍳 Post-entreno','Qué comer al terminar (menos de 1 h)')}${sw('sab','🍝 Cena del sábado','La noche antes de la tirada larga')}${sw('racha','🔥 Racha','A las 21:00 si aún no marcaste la sesión')}</div>
+   <div class="row" style="margin-top:14px">${N.on?'<button class="btn sec" id="noff">Apagar</button>':''}<div class="grow"></div><button class="btn sec" id="ntest">Probar</button><button class="btn" id="nok">${N.on?'Guardar':'Activar 🔔'}</button></div><div id="nmsg" class="mute" style="font-size:.8rem;margin-top:8px"></div>`;
+  const read=()=>{const o={...N,hr:$('#nhr').value||N.hr,dom:$('#ndom').value||N.dom,am:$('#nam').value||N.am};document.querySelectorAll('.nrow input').forEach(c=>o[c.dataset.k]=c.checked);return o};
+  $('#ntest').onclick=async()=>{try{if(await Notification.requestPermission()!=='granted')throw 0;const r=await navigator.serviceWorker.ready;r.showNotification('🍌 Así se verán tus avisos',{body:'Pre-entreno: 1 guineo maduro, o 1–2 tostadas con miel + agua.',icon:'icon-192.png',badge:'icon-192.png'})}catch(e){$('#nmsg').textContent='Activa los permisos de notificación para esta app en los ajustes del teléfono.'}};
+  if($('#noff'))$('#noff').onclick=async()=>{S.notif={...read(),on:false};save();try{if(user)await sb.from('plan21k_notif').delete().eq('user_id',user.id).eq('sent',false)}catch(e){}$('#dlg').close();render();toast('Avisos apagados')};
+  $('#nok').onclick=async()=>{const o=read();$('#nok').disabled=true;$('#nmsg').textContent='Activando…';
+    try{if(!user){await Notification.requestPermission();S.notif={...o,on:true};save();$('#dlg').close();render();toast('Avisos solo con la app abierta');return}
+      await subscribePush();S.notif={...o,on:true};save();syncNotifs();$('#dlg').close();render();toast('🔔 Avisos activados')}
+    catch(e){$('#nok').disabled=false;$('#nmsg').textContent=e&&e.message==='perm'?'Permiso denegado. Actívalo en Ajustes del teléfono → Apps → Chrome/Plan 21K → Notificaciones.':'No se pudo activar. Revisa tu conexión e inténtalo de nuevo.'}};
+  $('#dlg').showModal()}
 const isEmpty=x=>!x||(!x.start&&!Object.keys(x.log||{}).length);
 async function pull(){
   if(!user||!sb)return;setSync('sync');
@@ -1023,7 +1082,7 @@ async function initCloud(){
   });
   const {data:{session}}=await sb.auth.getSession();
   user=session?.user||null;
-  if(user){await pull()}else{setSync('off');if(!localStorage.getItem('plan21k_local'))showLogin()}
+  if(user){await pull();syncNotifs()}else{setSync('off');if(!localStorage.getItem('plan21k_local'))showLogin()}
 }
 addEventListener('online',()=>{if(user&&localStorage.getItem('plan21k_pushed')!==String(S._ts||0))push()});
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
