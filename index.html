@@ -484,15 +484,15 @@ function genSeq(oldSeq,cur,total){
 }
 function mondayOf(d){const m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));m.setHours(0,0,0,0);return m}
 // calcula cómo quedaría el plan con una fecha de carrera dada
-function planFor(v){
+function planFor(v,now){
   const d=parseD(v),rMon=mondayOf(d),hasLogs=Object.values(S.log||{}).some(L=>L.done);
   const cls=new Date(rMon);cls.setDate(rMon.getDate()-77); // inicio clásico (12 semanas)
   if(!hasLogs||!S.start){
-    if(cls>=mondayOf(today0()))return{start:iso(cls),seq:null,total:12,note:'Plan clásico de 12 semanas.'};
+    if(!now&&cls>=mondayOf(today0()))return{start:iso(cls),seq:null,total:12,note:'Plan clásico de 12 semanas.'};
     const st=mondayOf(today0()),total=Math.round((rMon-st)/6048e5)+1;
     if(total<1)return{err:'Esa fecha ya pasó.'};
     const g=genSeq(BASE.map((_,i)=>({b:i+1})),0,total);if(!g)return{err:'Fecha no válida.'};
-    return{start:iso(st),seq:g.seq,total,note:`Tienes ${total} semanas: `+g.note,warn:g.warn};
+    return{start:iso(st),seq:g.seq,total,note:total>12?`Empiezas esta semana con ${total} semanas: la progresión va más lenta y segura, repitiendo cada nivel antes de subir, con descargas cada 4 semanas.`:`Tienes ${total} semanas: `+g.note,warn:g.warn};
   }
   const st=parseD(S.start),total=Math.round((rMon-mondayOf(st))/6048e5)+1,pos=curPos(),cur=Math.max(0,Math.min(pos.w-1,(S.seq||[]).length||12));
   const old=S.seq&&S.seq.length?S.seq:BASE.map((_,i)=>({b:i+1}));
@@ -502,16 +502,20 @@ function planFor(v){
   return{start:S.start,seq:g.seq,total,note:g.note,warn:g.warn};
 }
 function raceDate(){return S.race?parseD(S.race):S.start?dateOf(NW,6):null}
-function setRace(v){
-  if(!v)return;const r=planFor(v);if(r.err){toast(r.err);return false}
+function setRace(v,now){
+  if(!v)return;const r=planFor(v,now);if(r.err){toast(r.err);return false}
   S.race=v;S.start=r.start;if(r.seq)S.seq=r.seq;else delete S.seq;save();buildPlan();
   if($('#dlg').open)$('#dlg').close();render(true);toast('🏁 Plan ajustado: '+NW+' semanas');return true}
-function raceDlg(){
-  const r=raceDate()||new Date();
+function raceDlg(startNow){
+  const r=raceDate()||new Date(),hasLogs=Object.values(S.log||{}).some(L=>L.done),pos=curPos(),canNow=!hasLogs&&(!S.start||pos.diff<0),nowSel=canNow&&!!startNow;
   $('#dlgBody').innerHTML=`<h2 style="margin:0">🏁 Fecha de la carrera</h2><p class="mute" style="margin:4px 0 12px">¿Se aplazó o es otro día? El plan se adapta para que llegues en tu mejor forma.</p>
-   <input type="date" id="rdd" value="${iso(r)}"><div id="rdi" style="margin-top:12px"></div>
-   <div class="row" style="margin-top:16px"><div class="grow"></div><button class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="rdok" onclick="setRace($('#rdd').value)">Guardar</button></div>`;
-  const info=()=>{const v=$('#rdd').value;if(!v)return;const p=planFor(v);$('#rdok').disabled=!!p.err;
+   <input type="date" id="rdd" value="${iso(r)}">
+   ${canNow?`<label>¿Cuándo empiezas?</label><div class="seg" id="rdm" style="margin:0"><button type="button" data-n="1" class="${nowSel?'on':''}">🚀 Esta semana</button><button type="button" data-n="0" class="${nowSel?'':'on'}">12 semanas antes</button></div>`:''}
+   <div id="rdi" style="margin-top:12px"></div>
+   <div class="row" style="margin-top:16px"><div class="grow"></div><button class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="rdok">Guardar</button></div>`;
+  let now=nowSel;if($('#rdm'))$('#rdm').onclick=e=>{const b=e.target.closest('button');if(!b)return;now=b.dataset.n==='1';[...$('#rdm').children].forEach(x=>x.classList.toggle('on',x===b));info()};
+  $('#rdok').onclick=()=>setRace($('#rdd').value,now);
+  const info=()=>{const v=$('#rdd').value;if(!v)return;const p=planFor(v,now);$('#rdok').disabled=!!p.err;
     if(p.err){$('#rdi').innerHTML=`<div class="tip warn" style="margin:0"><span>⚠️</span><div>${p.err}</div></div>`;return}
     const left=Math.ceil((parseD(v)-today0())/864e5),lbl=p.total>NW?'(+'+(p.total-NW)+')':p.total<NW?'(−'+(NW-p.total)+')':'';
     $('#rdi').innerHTML=`<div class="statrow three card" style="margin:0 0 8px;cursor:default"><div class="st"><b>${p.total}</b><small>semanas ${lbl}</small></div><div class="st"><b>${left}</b><small>días</small></div><div class="st"><b>${dShort(parseD(p.start))}</b><small>inicio</small></div></div>
@@ -649,7 +653,7 @@ function vHoy(){
   const K=streak();
   h+=`<div class="hello"><div><div class="mute">${saludo} 👋</div><h1>${now.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'short'})}</h1></div><button class="schip ${K.cur?'on':''}" onclick="streakDlg()" aria-label="Racha">🔥 <b>${K.cur}</b></button></div>`;
   // HERO
-  if(pos.diff<0){h+=`<div class="hero"><div class="lbl">Próximamente</div><big>Empiezas el ${dShort(parseD(S.start))}</big><div class="sub">Faltan ${-pos.diff} días · prepara tus zapatillas 👟</div><div class="ico">👟</div></div>`}
+  if(pos.diff<0){h+=`<div class="hero"><div class="lbl">Próximamente</div><big>Empiezas el ${dShort(parseD(S.start))}</big><div class="sub">Faltan ${-pos.diff} días · prepara tus zapatillas 👟</div><div class="cta"><button class="btn white" onclick="raceDlg(true)">🚀 Empezar ya</button></div><div class="ico">👟</div></div>`}
   else if(pos.w>NW){h+=`<div class="hero"><div class="lbl">Meta cumplida</div><big>🏅 ¡Lo lograste!</big><div class="sub">Eres medio maratonista.</div></div>`}
   else{
     const W=PLAN[pos.w-1],k=DOWKEY[pos.dow];
