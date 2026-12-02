@@ -487,7 +487,8 @@ function mondayOf(d){const m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7
 function planFor(v,now){
   const d=parseD(v),rMon=mondayOf(d),hasLogs=Object.values(S.log||{}).some(L=>L.done);
   const cls=new Date(rMon);cls.setDate(rMon.getDate()-77); // inicio clásico (12 semanas)
-  if(!hasLogs||!S.start){
+  const started=S.start&&parseD(S.start)<=today0();
+  if(!S.start||(!hasLogs&&!started)){
     if(!now&&cls>=mondayOf(today0()))return{start:iso(cls),seq:null,total:12,note:'Plan clásico de 12 semanas.'};
     const st=mondayOf(today0()),total=Math.round((rMon-st)/6048e5)+1;
     if(total<1)return{err:'Esa fecha ya pasó.'};
@@ -506,8 +507,8 @@ function setRace(v,now){
   if(!v)return;const r=planFor(v,now);if(r.err){toast(r.err);return false}
   S.race=v;S.start=r.start;if(r.seq)S.seq=r.seq;else delete S.seq;save();buildPlan();
   if($('#dlg').open)$('#dlg').close();render(true);toast('🏁 Plan ajustado: '+NW+' semanas');return true}
-function raceDlg(startNow){
-  const r=raceDate()||new Date(),hasLogs=Object.values(S.log||{}).some(L=>L.done),pos=curPos(),canNow=!hasLogs&&(!S.start||pos.diff<0),nowSel=canNow&&!!startNow;
+function raceDlg(startNow,preset){
+  const r=preset?parseD(preset):raceDate()||new Date(),hasLogs=Object.values(S.log||{}).some(L=>L.done),pos=curPos(),canNow=!hasLogs&&(!S.start||pos.diff<0),nowSel=canNow&&!!startNow;
   $('#dlgBody').innerHTML=`<h2 style="margin:0">🏁 Fecha de la carrera</h2><p class="mute" style="margin:4px 0 12px">¿Se aplazó o es otro día? El plan se adapta para que llegues en tu mejor forma.</p>
    <input type="date" id="rdd" value="${iso(r)}">
    ${canNow?`<label>¿Cuándo empiezas?</label><div class="seg" id="rdm" style="margin:0"><button type="button" data-n="1" class="${nowSel?'on':''}">🚀 Esta semana</button><button type="button" data-n="0" class="${nowSel?'':'on'}">12 semanas antes</button></div>`:''}
@@ -526,6 +527,7 @@ let PLAN=BASE;
 // ---------- ESTADO ----------
 const KEY='plan21k_v1';
 let S=JSON.parse(localStorage.getItem(KEY)||'null')||{start:null,log:{},sets:{}};
+function fixStart(){if(S.start&&parseD(S.start).getDay()!==1&&!Object.values(S.log||{}).some(L=>L.done)){S.start=iso(mondayOf(parseD(S.start)));return true}return false}
 const save=()=>{S._ts=Date.now();if(typeof user!=='undefined'&&user)S._uid=user.id;localStorage.setItem(KEY,JSON.stringify(S));if(typeof queuePush==='function')queuePush()};
 const $=s=>document.querySelector(s);
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',',');
@@ -574,7 +576,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.t===ta
 function moveInd(){const b=document.querySelector('nav button.on'),i=$('#navInd');if(!i)return;if(!b||b.classList.contains('fab')){i.style.opacity=0;return}i.style.opacity=1;i.style.left=b.offsetLeft+'px';i.style.width=b.offsetWidth+'px'}
 addEventListener('resize',moveInd);
 let afterFx=[];
-function render(anim){buildPlan();({hoy:vHoy,plan:vPlan,fuerza:vFuerza,timer:vTimer,guia:vGuia,mas:vMas})[tab]();
+function render(anim){if(fixStart())save();buildPlan();({hoy:vHoy,plan:vPlan,fuerza:vFuerza,timer:vTimer,guia:vGuia,mas:vMas})[tab]();
   const m=$('#app');if(anim){m.classList.remove('enter');void m.offsetWidth;[...m.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,10)));m.classList.add('enter');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('enter'),1300)}
   animNums();animGauge();const fx=afterFx;afterFx=[];fx.forEach(f=>f())}
 // contador animado de números
@@ -720,7 +722,7 @@ function warmDlg(){
    <div class="row" style="margin-top:16px"><div class="grow"></div><button class="btn" onclick="$('#dlg').close()">¡Listo!</button></div>`;
   $('#dlg').showModal();
 }
-function setStart(){const v=$('#st').value;if(!v)return;const d=parseD(v);if(d.getDay()!==1){if(!confirm('Esa fecha no es lunes. ¿Usarla igual como inicio de semana?'))return}S.start=v;delete S.race;delete S.seq;save();render(true);toast('Plan iniciado 🎉')}
+function setStart(){const v=$('#st').value;if(!v)return;const m=iso(mondayOf(parseD(v)));if(m!==v)toast('Ajustado al lunes '+dShort(parseD(m)));S.start=m;delete S.race;delete S.seq;save();render(true);toast('Plan iniciado 🎉')}
 
 function vPlan(){
   const pos=curPos();let h=`<div class="hello"><div><div class="mute">${NW} semanas · ${fmt(totals().plan)} km</div><h1>Tu plan</h1></div></div>`,last=0;
@@ -955,7 +957,7 @@ function vMas(){
     h+=acc('📋','Historial',runs.length+' carreras',`<table><tr><th>Sem</th><th>Día</th><th>Km</th><th>Ritmo</th><th>RPE</th></tr>${runs.slice().reverse().map(r=>`<tr><td>S${r.w}</td><td>${DAYS.find(d=>d[0]===r.k)[1]}</td><td>${fmt(r.km)}</td><td>${pace(r.km,r.min)}</td><td>${r.rpe||'–'}</td></tr>`).join('')}</table>`);
   }else h+=`<div class="card empty mute">🏃 Registra km y minutos al marcar tus carreras y aquí verás tus récords.</div>`;
   h+=acc('⚙️','Ajustes',user?'☁️ '+esc(user.email):'⚠️ Sin cuenta',`
-   <label style="margin-top:0">🏁 Fecha de la carrera</label><div class="row"><input type="date" id="rd" value="${iso(raceDate()||new Date())}"><button class="btn sm" onclick="setRace($('#rd').value)">Guardar</button></div>
+   <label style="margin-top:0">🏁 Fecha de la carrera</label><div class="row"><input type="date" id="rd" value="${iso(raceDate()||new Date())}"><button class="btn sm" onclick="raceDlg(false,$('#rd').value)">Guardar</button></div>
    <label>Lunes de inicio</label><div class="row"><input type="date" id="st" value="${S.start||nextMonday()}"><button class="btn sm" onclick="setStart()">Guardar</button></div>
    <div class="cta wrap"><button class="btn sec sm" onclick="notifDlg()">🔔 Avisos</button><button class="btn sec sm" onclick="mqDlg()">🛞 Mi máquina</button><button class="btn sec sm" onclick="pickTheme()">🎨 Colores</button><button class="btn sec sm" onclick="accountDlg()">☁️ Cuenta</button><button class="btn sec sm" onclick="exportD()">⬇️ Exportar</button><button class="btn sec sm" onclick="$('#imp').click()">⬆️ Importar</button><input type="file" id="imp" accept="application/json" hidden onchange="importD(this)"></div>
    <label>Animaciones</label><div class="seg" style="margin:0">${[['auto','Auto'],['full','Completas'],['lite','Ahorro']].map(([k,l])=>`<button class="${(localStorage.getItem('plan21k_perf')||'auto')===k?'on':''}" onclick="setPerf('${k}')">${l}</button>`).join('')}</div>
