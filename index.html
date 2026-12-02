@@ -248,6 +248,19 @@ main{padding-top:2px}
 .dc.today span{color:var(--ink)}
 .dc.miss i{border-color:#fb7185;color:#fb7185}
 .dc:active i{transform:scale(.9)}
+.schip{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:7px 13px;font:inherit;font-size:.95rem;cursor:pointer;filter:grayscale(1);transition:transform .15s}
+.schip.on{filter:none;color:#fff;background:linear-gradient(135deg,#ff7a18,#ff3d54);border-color:transparent;box-shadow:0 6px 18px rgba(255,80,40,.35)}
+.schip:active{transform:scale(.92)}.schip b{font-weight:800}
+.flame{font-size:3.4rem;filter:grayscale(1);line-height:1}.flame.on{filter:none;animation:flick 1.6s ease-in-out infinite}
+@keyframes flick{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
+.snum{display:block;font-size:2.6rem;font-weight:800;line-height:1.1}
+.medals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.medal{text-align:center;padding:10px 4px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.medal i{font-style:normal;font-size:1.8rem;display:block;filter:grayscale(1) opacity(.35)}
+.medal.ok i{filter:none}.medal.ok{border-color:#f5c542;background:rgba(255,200,60,.08)}
+.medal b{display:block;font-size:.68rem;line-height:1.2;margin-top:4px}.medal small{display:block;font-size:.66rem;color:var(--mute)}
+.bigmedal{font-size:4.5rem;animation:bounce .8s}
+html.lite .flame.on,html.lite .bigmedal{animation:none}html.lite .schip.on{box-shadow:none}
 .sessbar{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:var(--g);color:#fff;box-shadow:0 8px 22px var(--glow)}
 .sessbar>span{font-size:1.4rem}.sessbar b{display:block;font-size:.95rem}.sessbar small{display:block;opacity:.85;font-size:.76rem}
 .sessbar button{border:0;background:rgba(255,255,255,.2);color:#fff;width:32px;height:32px;border-radius:50%;font-size:.9rem;cursor:pointer}
@@ -508,6 +521,24 @@ function curPos(){ // {w, dow(0=lun)}
   if(!S.start)return null;const diff=Math.floor((today0()-parseD(S.start))/864e5);
   return {w:Math.floor(diff/7)+1,dow:((diff%7)+7)%7,diff};
 }
+/* ---------- RACHAS Y MEDALLAS ---------- */
+function sessList(){if(!S.start)return[];const st=parseD(S.start),t=+today0(),out=[];
+  PLAN.forEach(W=>DAYS.forEach(([k,,o])=>{if(W[k].type==='descanso')return;const d=new Date(st);d.setDate(d.getDate()+(W.w-1)*7+o);out.push({id:W.w+'-'+k,p:W.p,t:+d,done:!!(S.log[W.w+'-'+k]||{}).done})}));
+  return out.map(x=>({...x,today:x.t===t,past:x.t<t}))}
+function streak(){const L=sessList();let cur=0,best=0,run=0;
+  L.forEach(x=>{if(x.done){run++;best=Math.max(best,run)}else if(x.past){run=0}});
+  for(let i=L.length-1;i>=0;i--){const x=L[i];if(!x.past&&!x.today&&!x.done)continue;if(x.today&&!x.done)continue;if(x.done)cur++;else break}
+  return {cur,best}}
+const MEDAL=[[1,'🥉','Base aeróbica'],[2,'🥈','Resistencia'],[3,'🥇','Pico de volumen'],[4,'🏅','Carrera']];
+function medals(){const L=sessList();return MEDAL.map(([p,i,n])=>{const ss=L.filter(x=>x.p===p),d=ss.filter(x=>x.done).length;return{p,i,n,d,t:ss.length,ok:ss.length>0&&d===ss.length}})}
+const MILE=[3,5,10,15,20,25,30,40,50];
+function medalDlg(m){$('#dlgBody').innerHTML=`<div style="text-align:center;padding:8px 0"><div class="bigmedal">${m.i}</div><div class="lbl" style="color:#f5c542;margin-top:8px">Nueva medalla</div><h2 style="margin:4px 0">Fase ${m.p} · ${m.n}</h2><div class="mute">¡Completaste todas sus sesiones!</div></div><div class="row" style="margin-top:16px"><div class="grow"></div><button class="btn" onclick="$('#dlg').close()">¡Genial!</button></div>`;$('#dlg').showModal()}
+function streakDlg(){const k=streak(),M=medals();
+  $('#dlgBody').innerHTML=`<div style="text-align:center"><div class="flame ${k.cur?'on':''}">🔥</div><big class="snum">${k.cur}</big><div class="mute">${k.cur===1?'sesión seguida':'sesiones seguidas'} · mejor: ${k.best}</div></div>
+   <div class="medals">${M.map(m=>`<div class="medal ${m.ok?'ok':''}"><i>${m.i}</i><b>${m.n}</b><small>${m.ok?'¡Ganada!':m.d+'/'+m.t}</small></div>`).join('')}</div>
+   <p class="mute" style="font-size:.8rem;text-align:center;margin:12px 0 0">La racha cuenta sesiones del plan cumplidas sin saltarte ninguna. La de hoy no la rompe hasta que pase el día.</p>
+   <div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn" onclick="$('#dlg').close()">¡Vamos!</button></div>`;
+  $('#dlg').showModal()}
 function nextMonday(){const d=today0();const k=(8-d.getDay())%7||7;d.setDate(d.getDate()+k);return iso(d)}
 function totals(){
   let plan=0,done=0,real=0,ses=0,sesDone=0;
@@ -531,7 +562,7 @@ function render(anim){buildPlan();({hoy:vHoy,plan:vPlan,fuerza:vFuerza,timer:vTi
 // contador animado de números
 const NUM={};
 function animNums(){document.querySelectorAll('[data-to]').forEach(el=>{const to=+el.dataset.to,k=el.dataset.k,from=NUM[k]??0,dec=+el.dataset.dec||0;NUM[k]=to;if(from===to){el.textContent=dec?fmt(to):Math.round(to);return}
-  const t0=performance.now(),D=1100;(function st(t){const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3),v=from+(to-from)*e;el.textContent=dec?fmt(Math.round(v*10)/10):Math.round(v);if(p<1)requestAnimationFrame(st)})(t0)})}
+  const t0=performance.now(),D=1100;(function st(t){const p=Math.max(0,Math.min(1,(t-t0)/D)),e=1-Math.pow(1-p,3),v=from+(to-from)*e;el.textContent=dec?fmt(Math.round(v*10)/10):Math.round(v);if(p<1)requestAnimationFrame(st)})(t0)})}
 let GP=0;
 function animGauge(){const a=$('#gArc');if(!a)return;const to=+a.dataset.p,A=+a.dataset.a,C=+a.dataset.c;
   a.setAttribute('stroke-dasharray',Math.max(.01,A*GP)+' '+C);const kn=$('#gKnob');if(kn)kn.style.transform=`rotate(${270*GP}deg)`;
@@ -601,7 +632,8 @@ function vHoy(){
   }
   const race=raceDate(),left=Math.ceil((race-today0())/864e5),pct=Math.min(1,T.done/T.plan);
   pill.innerHTML=pos.diff<0?'Empieza pronto':pos.w>NW?'Completado':`Sem ${pos.w}/${NW}`;
-  h+=`<div class="hello"><div><div class="mute">${saludo} 👋</div><h1>${now.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'short'})}</h1></div></div>`;
+  const K=streak();
+  h+=`<div class="hello"><div><div class="mute">${saludo} 👋</div><h1>${now.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'short'})}</h1></div><button class="schip ${K.cur?'on':''}" onclick="streakDlg()" aria-label="Racha">🔥 <b>${K.cur}</b></button></div>`;
   // HERO
   if(pos.diff<0){h+=`<div class="hero"><div class="lbl">Próximamente</div><big>Empiezas el ${dShort(parseD(S.start))}</big><div class="sub">Faltan ${-pos.diff} días · prepara tus zapatillas 👟</div><div class="ico">👟</div></div>`}
   else if(pos.w>NW){h+=`<div class="hero"><div class="lbl">Meta cumplida</div><big>🏅 ¡Lo lograste!</big><div class="sub">Eres medio maratonista.</div></div>`}
@@ -698,13 +730,17 @@ function openLog(id,pre){
   $('#rpe').onclick=e=>{const b=e.target.closest('button');if(!b)return;rpe=+b.textContent;[...$('#rpe').children].forEach(x=>x.classList.toggle('on',x===b))};
   $('#lc').onclick=()=>$('#dlg').close();
   if($('#lu'))$('#lu').onclick=()=>{delete S.log[id];save();$('#dlg').close();render()};
-  $('#ls').onclick=()=>{S.log[id]={done:true,km:isRun?parseFloat($('#lk').value)||s.km:null,min:isRun?parseFloat($('#lm').value)||null:null,rpe,notes:$('#ln').value.trim(),at:iso(new Date())};
+  $('#ls').onclick=()=>{const k0=streak().cur,m0=medals().filter(m=>m.ok).length;S.log[id]={done:true,km:isRun?parseFloat($('#lk').value)||s.km:null,min:isRun?parseFloat($('#lm').value)||null:null,rpe,notes:$('#ln').value.trim(),at:iso(new Date())};
     save();$('#dlg').close();
     const wkDone=DAYS.every(([kk])=>W[kk].type==='descanso'||(S.log[w+'-'+kk]||{}).done);
     fxAt(`[data-id="${id}"]`,'pop',45);render();
     if(s.race){bigConfetti();setTimeout(bigConfetti,900);toast('🏅 ¡ERES MEDIO MARATONISTA!')}
-    else if(wkDone){setTimeout(bigConfetti,350);toast(`🔥 ¡Semana ${w} completa!`)}
-    else toast('¡Sesión guardada! 💪')};
+    else{const k1=streak().cur,M1=medals(),nm=M1.filter(m=>m.ok).length>m0?M1.filter(m=>m.ok).pop():null;
+      if(nm){setTimeout(bigConfetti,350);setTimeout(()=>medalDlg(nm),700)}
+      else if(MILE.includes(k1)&&k1>k0){setTimeout(bigConfetti,350);toast(`🔥 ¡Racha de ${k1} sesiones!`)}
+      else if(wkDone){setTimeout(bigConfetti,350);toast(`🔥 ¡Semana ${w} completa!`)}
+      else toast(k1>1?`¡Guardada! 🔥 Racha de ${k1}`:'¡Sesión guardada! 💪');
+      fxAt('.schip','pop',30)}};
   $('#dlg').showModal();
 }
 
@@ -863,6 +899,7 @@ function vMas(){
   const runs=Object.entries(S.log).filter(([id,L])=>L.done&&L.km&&L.min).map(([id,L])=>{const[w,k]=id.split('-');return{w:+w,k,...L}}).sort((a,b)=>a.w-b.w||DAYS.findIndex(d=>d[0]===a.k)-DAYS.findIndex(d=>d[0]===b.k));
   let h=`<div class="hello"><div><div class="mute">Tu evolución</div><h1>📊 Progreso</h1></div></div>
    <div class="card statrow three"><div class="st"><b><span data-to="${T.real}" data-k="m-real" data-dec="1">0</span></b><small>km corridos</small></div><div class="st"><b>${Math.round(T.done/T.plan*100)}%</b><small>del plan</small></div><div class="st"><b>${T.sesDone}</b><small>sesiones</small></div></div>
+   ${(()=>{if(!S.start)return'';const K=streak(),M=medals();return `<div class="card" onclick="streakDlg()" style="cursor:pointer"><div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">🔥 Racha <span class="mute" style="font-weight:600">${K.cur} · mejor ${K.best}</span></h2><span class="mute">›</span></div><div class="medals">${M.map(m=>`<div class="medal ${m.ok?'ok':''}"><i>${m.i}</i><b>${m.n}</b><small>${m.ok?'¡Ganada!':m.d+'/'+m.t}</small></div>`).join('')}</div></div>`})()}
    <div class="card"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">Km por semana</h2><span class="mute" style="font-size:.75rem"><span style="color:var(--s2)">●</span> real <span style="opacity:.4">●</span> plan</span></div>${svg}</div>`;
   if(runs.length){const best=runs.reduce((a,b)=>b.min/b.km<a.min/a.km?b:a);const long=runs.reduce((a,b)=>b.km>a.km?b:a);
     h+=`<div class="grid2"><div class="tile blue"><div class="lbl">Mejor ritmo</div><big style="font-size:1.7rem">${pace(best.km,best.min)}</big><div class="sub">min/km · S${best.w}</div><div class="ico">🏆</div></div>
