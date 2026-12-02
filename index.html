@@ -249,6 +249,8 @@ main{padding-top:2px}
 .dc.miss i{border-color:#fb7185;color:#fb7185}
 .dc:active i{transform:scale(.9)}
 .tip .x{border:0;background:none;color:var(--mute);font-size:.9rem;padding:6px;cursor:pointer}
+.wdots{display:flex;justify-content:center;gap:6px;margin-top:8px}.wdots i{width:22px;height:5px;border-radius:4px;background:rgba(255,255,255,.12)}.wdots i.on{background:var(--s2)}.wdots i.ok{background:var(--ok,#22c55e)}
+.wspd{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:.9rem}.wspd small{color:var(--mute);font-size:.74rem}
 .nlist{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .nrow{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin:0;cursor:pointer}
 .nrow input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--s2);margin:0}
@@ -769,7 +771,7 @@ function openLog(id,pre){
 
 // ---------- FUERZA ----------
 let fz={r:'A',id:null};
-function goFuerza(r,id){fz={r,id};go('fuerza')}
+function goFuerza(r,id){fz={r,id};go('fuerza');if(!(id&&(S.log[id]||{}).done))askWarm('fuerza',()=>{})}
 function vFuerza(){
   const pos=curPos();
   if(!fz.id&&pos&&pos.w>=1&&pos.w<=NW&&PLAN[pos.w-1].vie.type==='fuerza'){fz={r:PLAN[pos.w-1].vie.r,id:pos.w+'-vie'}}
@@ -864,7 +866,8 @@ function vTimer(){
   $('#app').innerHTML=h;
 }
 let wake=null;
-async function startT(){
+function startT(){askWarm('run',startT0)}
+async function startT0(){
   if(!TM.sess){TM.run=parseFloat($('#tr').value)||6;TM.walk=parseFloat($('#tw').value)||1}
   TM.on=true;TM.phase='run';TM.round=1;TM.tot=0;TM.end=Date.now()+TM.run*60000;TM.start=Date.now();TM.left=TM.run*60;TM.dur=TM.run*60;
   beep(880,.3);vib(400);
@@ -929,6 +932,44 @@ function vGuia(){
   $('#app').innerHTML=h;
 }
 let stT=null;
+/* ---------- CALENTAMIENTO GUIADO ---------- */
+const warmedToday=()=>localStorage.getItem('plan21k_warm')===iso(today0());
+function openDlg(){const d=$('#dlg');if(!d.open)d.showModal()}
+function askWarm(kind,then){
+  if(warmedToday()){then();return}
+  $('#dlgBody').innerHTML=`<div style="text-align:center;padding:6px 0"><div style="font-size:3rem">🔥</div><h2 style="margin:6px 0 4px">¿Ya calentaste?</h2><div class="mute">5 minutos de calentamiento te protegen de lesiones.</div></div>
+   <div class="col" style="display:flex;flex-direction:column;gap:8px;margin-top:16px"><button class="btn" id="wno">No, guíame paso a paso</button><button class="btn sec" id="wyes">Sí, ya calenté ✓</button></div>`;
+  $('#wyes').onclick=()=>{localStorage.setItem('plan21k_warm',iso(today0()));$('#dlg').close();then()};
+  $('#wno').onclick=()=>warmRun(kind,then);openDlg()}
+let wT=null;
+function warmRun(kind,then){
+  const M=mq(),ws=Math.min(M.max,(M.walk||5)+.5);
+  const steps=kind==='fuerza'?[
+    {ic:'🚶',t:'Caminata rápida',d:'En la máquina sin inclinación, o trote suave en el sitio.',sec:180,spd:ws,inc:0},
+    {ic:'💪',t:'Círculos de brazos',d:'15 s hacia adelante y 15 s hacia atrás.',sec:30},
+    {ic:'🔄',t:'Rotación de tronco',d:'Pies firmes, gira el torso a cada lado sin rebotes.',sec:30},
+    {ic:'🏋️',t:'Sentadillas sin peso',d:'Lentas, a media altura, espalda recta.',sec:30},
+    {ic:'🦵',t:'Zancadas suaves',d:'Alterna piernas, sin bajar del todo.',sec:30}]:[
+    {ic:'🚶',t:'Caminata rápida',d:'Sube a la máquina y camina a buen paso.',sec:180,spd:ws,inc:M.incl},
+    {ic:'🦶',t:'Círculos de tobillo',d:'Baja de la banda. 15 s cada pie.',sec:30},
+    {ic:'🦵',t:'Círculos de rodillas',d:'Pies juntos, manos sobre las rodillas.',sec:30},
+    {ic:'🦿',t:'Balanceo de piernas',d:'Adelante y atrás, apóyate en la máquina. 15 s cada pierna.',sec:30},
+    {ic:'🔄',t:'Círculos de cadera',d:'Manos en la cintura, amplios y lentos.',sec:30}];
+  let i=0,end=0;
+  const fin=()=>{clearInterval(wT);localStorage.setItem('plan21k_warm',iso(today0()));beep(880,.25);setTimeout(()=>beep(1320,.4),280);vib([200,80,400]);$('#dlg').close();confetti(innerWidth/2,innerHeight/2,40);toast('🔥 ¡Calentamiento listo! A entrenar');setTimeout(then,350)};
+  const show=()=>{const S0=steps[i];end=Date.now()+S0.sec*1000;
+    $('#dlgBody').innerHTML=`<div class="lbl" style="text-align:center">Calentamiento · ${i+1} de ${steps.length}</div>
+     <div class="wdots">${steps.map((_,j)=>`<i class="${j<i?'ok':j===i?'on':''}"></i>`).join('')}</div>
+     <h2 style="margin:8px 0 2px;text-align:center">${S0.ic} ${S0.t}</h2>
+     <div class="tring walk" style="width:170px;height:170px"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="wProg" cx="100" cy="100" r="88" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="0"/></svg><div class="timer" id="wx" style="font-size:2.6rem">${mmss(S0.sec)}</div></div>
+     ${S0.spd?`<div class="wspd"><span>⚡ <b>${fmt(S0.spd)} km/h</b> · ${keyTxt(S0.spd,M.spd,M.step)}</span><span>⛰️ Inclinación <b>${fmt(S0.inc)}</b></span><small>🔑 Llave → POWER → P1 Manual → START</small></div>`:''}
+     <div class="mute" style="text-align:center;font-size:.88rem;margin-top:8px">${S0.d}</div>
+     <div class="row" style="margin-top:14px"><button class="btn sec" id="wsk">Saltar todo</button><div class="grow"></div><button class="btn sec" id="wnx">Siguiente ›</button></div>`;
+    $('#wsk').onclick=fin;$('#wnx').onclick=()=>{end=0}};
+  show();openDlg();clearInterval(wT);
+  wT=setInterval(()=>{if(!$('#dlg').open){clearInterval(wT);return}const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+    if(left<=0){i++;if(i>=steps.length){fin();return}beep(800,.3);vib(300);localNote(steps[i].ic+' '+steps[i].t,steps[i].d,'warm');show();return}
+    const x=$('#wx');if(x)x.textContent=mmss(left);const p=$('#wProg');if(p)p.style.strokeDashoffset=553*(1-left/steps[i].sec)},250)}
 function stretchRun(){
   const steps=[];STRETCH.forEach(s=>{steps.push([s[0],'Lado 1',s[1]]);steps.push([s[0],'Lado 2',s[1]])});
   let i=0,left=30;
