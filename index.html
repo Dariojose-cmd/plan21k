@@ -311,13 +311,13 @@ main{padding-top:2px}
 .ck input{width:22px;height:22px;accent-color:var(--s2)}
 .ck input:checked+span{text-decoration:line-through;color:var(--mute)}
 nav{width:min(94vw,400px)}
-nav button.fab{flex:0 0 62px;height:62px;margin:-22px 4px 0;border-radius:50%;background:var(--g)!important;color:#fff;box-shadow:0 8px 24px var(--glow)!important;border:4px solid rgba(11,13,20,.9)}
+nav button.fab{flex:0 0 62px;height:62px;margin:-22px 4px 0;border-radius:50%;background:var(--g)!important;color:#fff;box-shadow:0 0 0 5px #10121c,0 10px 22px var(--glow)!important;border:0;overflow:hidden}
 nav button.fab span{font-size:1.4rem;filter:none!important}
 nav button.fab.on{transform:scale(1.06)}
 .steps span strong{color:var(--ink)}
 
 /* ===== RENDIMIENTO ===== */
-.hero,.tile,.card,.btn,nav,.hbar{contain:layout paint}
+.hero,.tile,.card,.btn,.hbar{contain:layout paint}nav{contain:layout}
 main.enter>*{will-change:transform,opacity}
 html.lite body::before,html.lite body::after{animation:none!important;will-change:auto}
 html.lite body::after{display:none}
