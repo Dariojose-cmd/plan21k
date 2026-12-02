@@ -248,6 +248,10 @@ main{padding-top:2px}
 .dc.today span{color:var(--ink)}
 .dc.miss i{border-color:#fb7185;color:#fb7185}
 .dc:active i{transform:scale(.9)}
+.sessbar{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:var(--g);color:#fff;box-shadow:0 8px 22px var(--glow)}
+.sessbar>span{font-size:1.4rem}.sessbar b{display:block;font-size:.95rem}.sessbar small{display:block;opacity:.85;font-size:.76rem}
+.sessbar button{border:0;background:rgba(255,255,255,.2);color:#fff;width:32px;height:32px;border-radius:50%;font-size:.9rem;cursor:pointer}
+html.lite .sessbar{box-shadow:none}
 .gobtn{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:20px;padding:14px 16px;margin:2px 0 10px;background:var(--g);color:#fff;text-align:left;cursor:pointer;box-shadow:0 8px 22px var(--glow);font:inherit;position:relative;overflow:hidden;transition:transform .15s}
 .gobtn:active{transform:scale(.97)}
 .gobtn i{font-style:normal;flex:0 0 42px;height:42px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800}
@@ -563,7 +567,7 @@ function realTxt(L){const p=[];if(L.km)p.push(fmt(L.km)+' km');if(L.km&&L.min)p.
 // fila compacta de sesión (Plan)
 function sessRow(W,k,label){
   const s=W[k],id=W.w+'-'+k,L=S.log[id]||{},done=!!L.done,can=s.type!=='descanso';
-  const tap=s.type==='fuerza'?`goFuerza('${s.r}','${id}')`:can?`openLog('${id}')`:'';
+  const tap=s.type==='fuerza'?`goFuerza('${s.r}','${id}')`:s.type==='run'&&!done?`goSession('${id}')`:can?`openLog('${id}')`:'';
   return `<div class="srow ${done?'done':''}" ${tap?`onclick="${tap}"`:''}>
     <span class="sday">${label}</span><span class="sic">${sIcon(s)}</span>
     <div class="sinfo"><b>${sTitle(s)}</b><span class="mute">${done?'✓ '+realTxt(L):plain(s.d)}</span></div>
@@ -610,7 +614,7 @@ function vHoy(){
       if(L.done)cta=`<div class="donebadge">✓ ${realTxt(L)}</div><div class="cta"><button class="btn white" onclick="stretchRun()">🧘 Estirar 6 min</button><button class="btn ghost" onclick="openLog('${id}')">Editar</button></div>`;
       else if(s.type==='fuerza')cta=`<div class="cta"><button class="btn white" onclick="goFuerza('${s.r}','${id}')">💪 Empezar rutina</button><button class="btn ghost chkbtn" data-id="${id}" onclick="openLog('${id}')">✓ Hecho</button></div>`;
       else if(s.type==='estira')cta=`<div class="cta"><button class="btn white" onclick="stretchRun()">🧘 Empezar</button><button class="btn ghost chkbtn" data-id="${id}" onclick="openLog('${id}')">✓ Hecho</button></div>`;
-      else if(s.type==='run')cta=`<div class="cta">${s.iv?`<button class="btn white" onclick="goTimer(${s.iv[0]},${s.iv[1]})">▶ Timer ${s.iv[0]}/${s.iv[1]}</button>`:`<button class="btn white" onclick="warmDlg()">🔥 Calentar</button>`}<button class="btn ghost chkbtn" data-id="${id}" onclick="openLog('${id}')">✓ Lo hice</button></div>`;
+      else if(s.type==='run')cta=`<div class="cta"><button class="btn white" onclick="goSession('${id}')">▶ ${s.iv?'Timer '+s.iv[0]+'/'+s.iv[1]:'Empezar'}</button>`+`<button class="btn ghost chkbtn" data-id="${id}" onclick="openLog('${id}')">✓ Lo hice</button></div>`;
       else cta='';
       h+=`<div class="hero ${L.done?'is-done':''}"><div class="lbl">Hoy · Semana ${pos.w} de ${NW}${W.tag?' · '+W.tag:''}</div><big>${sIcon(s)} ${sTitle(s)}</big><div class="sub">${meta}</div>${cta}<div class="ico">${sIcon(s)}</div></div>`;
     }else{
@@ -653,7 +657,7 @@ function todayAct(pos){
   }
   const id=W.w+'-'+k,L=S.log[id]||{},nm=sIcon(s)+' '+sTitle(s);
   if(L.done)return {i:'✓',t:'Plan del día hecho',s:'Cierra con 6 min de estiramientos',f:'stretchRun()',done:1};
-  const f=s.type==='fuerza'?`goFuerza('${s.r}','${id}')`:s.type==='estira'?'stretchRun()':s.iv?`goTimer(${s.iv[0]},${s.iv[1]})`:'warmDlg()';
+  const f=s.type==='fuerza'?`goFuerza('${s.r}','${id}')`:s.type==='estira'?'stretchRun()':`goSession('${id}')`;
   return {i:'▶',t:'Empezar plan del día',s:nm,f};
 }
 function warmDlg(){
@@ -681,8 +685,8 @@ function vPlan(){
   $('#app').innerHTML=h;
 }
 
-function openLog(id){
-  const [w,k]=id.split('-'),W=PLAN[w-1],s=W[k],L=S.log[id]||{};
+function openLog(id,pre){
+  const [w,k]=id.split('-'),W=PLAN[w-1],s=W[k],L={...(pre||{}),...(S.log[id]||{})};
   const isRun=s.type==='run';
   $('#dlgBody').innerHTML=`<h2 style="margin:0">Semana ${w} · ${DAYS.find(x=>x[0]===k)[1]}</h2><div class="mute">${isRun?fmt(s.km)+' km · ':''}${s.d}</div>
    ${isRun?`<div class="row"><div class="grow"><label>Km reales</label><input id="lk" type="number" step="0.1" inputmode="decimal" value="${L.km??s.km}"></div>
@@ -737,18 +741,35 @@ function startRest(sec){
 }
 
 // ---------- TIMER RUN/WALK ----------
-let TM={run:6,walk:1,on:false,phase:'run',left:0,round:1,tot:0,int:null,end:0};
+let TM={run:6,walk:1,on:false,phase:'run',left:0,round:1,tot:0,int:null,end:0,sess:null};
+/* Sesión del plan en el cronómetro: al cumplir el tiempo y terminar la ronda, abre el registro */
+function goalMin(s){if(!s.t)return null;const m=String(s.t).match(/(?:(\d+)\s*h\s*)?(\d+)(?:\s*[–-]\s*(\d+))?/);if(!m)return null;return (+(m[1]||0))*60+(+(m[3]||m[2]))}
+function goSession(id){
+  if(TM.on&&!(TM.sess&&TM.sess.id===id)){toast('Detén primero el cronómetro');go('timer');return}
+  const [w,k]=id.split('-'),s=PLAN[w-1][k],g=goalMin(s);
+  if(!TM.on){TM.sess={id,goal:g?g*60:null,lbl:`Sem ${w} · ${DAYS.find(x=>x[0]===k)[1]} · ${fmt(s.km)} km`};
+    if(s.iv){TM.run=s.iv[0];TM.walk=s.iv[1]}else{TM.run=g||30;TM.walk=0}}
+  go('timer');
+}
+function endSess(e){e&&e.stopPropagation();TM.sess=null;TM.run=6;TM.walk=1;render()}
+function finishSess(auto){
+  clearInterval(TM.int);TM.on=false;try{wake&&wake.release()}catch(e){}
+  const id=TM.sess.id,min=Math.max(1,Math.round(TM.tot/60));TM.sess=null;TM.run=6;TM.walk=1;
+  if(auto){beep(880,.25);setTimeout(()=>beep(1100,.25),280);setTimeout(()=>beep(1320,.5),560);vib([300,120,300,120,600]);bigConfetti()}
+  render();setTimeout(()=>openLog(id,{min}),auto?600:0);
+}
 function goTimer(r,w){if(!TM.on){TM.run=r;TM.walk=w}go('timer')}
 const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function vTimer(){
   const pre=[[6,1],[7,1],[8,1],[9,1],[10,1]];
   let h=`<div class="hello"><div><div class="mute">Trota y camina por intervalos</div><h1>⏱️ Timer</h1></div></div>
+   ${TM.sess?`<div class="sessbar"><span>🏃</span><div class="grow"><b>${TM.sess.lbl}</b><small>${TM.sess.goal?'Meta ~'+Math.round(TM.sess.goal/60)+' min · ':''}al terminar se abre el registro</small></div>${TM.on?'':'<button onclick="endSess(event)" aria-label="Quitar sesión">✕</button>'}</div>`:''}
    <div class="card" style="text-align:center;padding-top:20px">
-   <div class="tmode ${TM.on?TM.phase:''}" id="tph">${TM.on?(TM.phase==='run'?'🏃 TROTA':'🚶 CAMINA'):`${TM.run}' trote · ${TM.walk}' caminata`}</div>
+   <div class="tmode ${TM.on?TM.phase:''}" id="tph">${TM.on?(TM.phase==='run'?'🏃 TROTA':'🚶 CAMINA'):TM.walk>0?`${TM.run}' trote · ${TM.walk}' caminata`:`${TM.run} min continuo`}</div>
    <div class="tring ${TM.on?TM.phase:'idle'}" id="tRingW"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/><circle id="tProg" cx="100" cy="100" r="88" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="${TM.on?553*(1-TM.left/TM.dur):0}"/></svg><div class="timer" id="tt">${TM.on?mmss(TM.left):mmss(TM.run*60)}</div></div>
-   <div class="mute" id="tinfo">${TM.on?'Bloque '+TM.round+' · total '+mmss(TM.tot):'🔊 Suena y vibra en cada cambio'}</div>
-   <div style="margin-top:16px">${TM.on?'<button class="btn acc big" onclick="stopT()">⏹ Detener</button>':'<button class="btn big" onclick="startT()">▶ Iniciar</button>'}</div></div>
-   ${TM.on?'':`<div class="lbl" style="margin:16px 4px 8px">Intervalos del plan</div><div class="chips sel">${pre.map(([r,w])=>`<button class="${TM.run==r&&TM.walk==w?'on':''}" onclick="TM.run=${r};TM.walk=${w};render()">${r}/${w}</button>`).join('')}</div>
+   <div class="mute" id="tinfo">${TM.on?sInfo():'🔊 Suena y vibra en cada cambio'}</div>
+   <div style="margin-top:16px">${TM.on?`<button class="btn acc big" onclick="stopT()">${TM.sess?'🏁 Terminar':'⏹ Detener'}</button>`:'<button class="btn big" onclick="startT()">▶ Iniciar</button>'}</div></div>
+   ${TM.on||TM.sess?'':`<div class="lbl" style="margin:16px 4px 8px">Intervalos del plan</div><div class="chips sel">${pre.map(([r,w])=>`<button class="${TM.run==r&&TM.walk==w?'on':''}" onclick="TM.run=${r};TM.walk=${w};render()">${r}/${w}</button>`).join('')}</div>
    <details class="card acc"><summary><span class="aic">⚙️</span><div class="grow"><b>Personalizar</b></div></summary>
    <div class="row" style="margin-top:6px"><div class="grow"><label>Trote (min)</label><input type="number" id="tr" value="${TM.run}" min="1" onchange="TM.run=+this.value||6;render()"></div>
    <div class="grow"><label>Caminata (min)</label><input type="number" id="tw" value="${TM.walk}" min="0.5" step="0.5" onchange="TM.walk=+this.value||1;render()"></div></div></details>`}`;
@@ -756,7 +777,7 @@ function vTimer(){
 }
 let wake=null;
 async function startT(){
-  TM.run=parseFloat($('#tr').value)||6;TM.walk=parseFloat($('#tw').value)||1;
+  if(!TM.sess){TM.run=parseFloat($('#tr').value)||6;TM.walk=parseFloat($('#tw').value)||1}
   TM.on=true;TM.phase='run';TM.round=1;TM.tot=0;TM.end=Date.now()+TM.run*60000;TM.start=Date.now();TM.left=TM.run*60;TM.dur=TM.run*60;
   beep(880,.3);vib(400);
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
@@ -765,13 +786,15 @@ async function startT(){
 function tick(){
   const now=Date.now();TM.left=Math.max(0,(TM.end-now)/1000);TM.tot=(now-TM.start)/1000;
   if(TM.left<=0){
+    if(TM.sess&&(TM.walk<=0||(TM.sess.goal&&TM.tot>=TM.sess.goal-1))){finishSess(true);return}
     if(TM.phase==='run'){TM.phase='walk';TM.end=now+TM.walk*60000;TM.dur=TM.walk*60;beep(500,.5);vib([200,100,200]);flash('var(--ok)')}
     else{TM.phase='run';TM.round++;TM.end=now+TM.run*60000;TM.dur=TM.run*60;beep(880,.5);vib([500]);flash('var(--acc)')}
     TM.left=(TM.end-now)/1000;
   }
-  if(tab==='timer'&&$('#tt')){$('#tt').textContent=mmss(Math.ceil(TM.left));const p=$('#tph');p.className='tmode '+TM.phase;p.textContent=TM.phase==='run'?'🏃 TROTA':'🚶 CAMINA';$('#tRingW').className='tring '+TM.phase;$('#tProg').style.strokeDashoffset=553*(1-TM.left/TM.dur);$('#tinfo').textContent='Bloque '+TM.round+' · total '+mmss(TM.tot)}
+  if(tab==='timer'&&$('#tt')){$('#tt').textContent=mmss(Math.ceil(TM.left));const p=$('#tph');p.className='tmode '+TM.phase;p.textContent=TM.phase==='run'?'🏃 TROTA':'🚶 CAMINA';$('#tRingW').className='tring '+TM.phase;$('#tProg').style.strokeDashoffset=553*(1-TM.left/TM.dur);$('#tinfo').textContent=sInfo()}
 }
-function stopT(){clearInterval(TM.int);TM.on=false;try{wake&&wake.release()}catch(e){}render();toast('Tiempo total: '+mmss(TM.tot))}
+function sInfo(){return TM.sess&&TM.walk>0?'Bloque '+TM.round+' · '+mmss(TM.tot)+(TM.sess.goal?' / '+mmss(TM.sess.goal):''):TM.sess?'Total '+mmss(TM.tot):'Bloque '+TM.round+' · total '+mmss(TM.tot)}
+function stopT(){if(TM.sess){if(TM.tot>=60){finishSess(false);return}}clearInterval(TM.int);TM.on=false;try{wake&&wake.release()}catch(e){}render();toast('Tiempo total: '+mmss(TM.tot))}
 let AC=null;
 function beep(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.3,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
