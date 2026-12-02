@@ -488,7 +488,7 @@ function planFor(v,now){
   const d=parseD(v),rMon=mondayOf(d),hasLogs=Object.values(S.log||{}).some(L=>L.done);
   const cls=new Date(rMon);cls.setDate(rMon.getDate()-77); // inicio clásico (12 semanas)
   const started=S.start&&parseD(S.start)<=today0();
-  if(!S.start||(!hasLogs&&!started)){
+  if(now!=='keep'&&(!S.start||(!hasLogs&&!started))){
     if(!now&&cls>=mondayOf(today0()))return{start:iso(cls),seq:null,total:12,note:'Plan clásico de 12 semanas.'};
     const st=mondayOf(today0()),total=Math.round((rMon-st)/6048e5)+1;
     if(total<1)return{err:'Esa fecha ya pasó.'};
@@ -576,7 +576,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.t===ta
 function moveInd(){const b=document.querySelector('nav button.on'),i=$('#navInd');if(!i)return;if(!b||b.classList.contains('fab')){i.style.opacity=0;return}i.style.opacity=1;i.style.left=b.offsetLeft+'px';i.style.width=b.offsetWidth+'px'}
 addEventListener('resize',moveInd);
 let afterFx=[];
-function render(anim){if(fixStart())save();buildPlan();({hoy:vHoy,plan:vPlan,fuerza:vFuerza,timer:vTimer,guia:vGuia,mas:vMas})[tab]();
+function render(anim){if(fixStart())save();buildPlan();{const p=curPos();weekLbl=!S.start?"Sin iniciar":p.diff<0?"Empieza pronto":p.w>NW?"Completado":`Sem ${p.w}/${NW}`;updateSub()}({hoy:vHoy,plan:vPlan,fuerza:vFuerza,timer:vTimer,guia:vGuia,mas:vMas})[tab]();
   const m=$('#app');if(anim){m.classList.remove('enter');void m.offsetWidth;[...m.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,10)));m.classList.add('enter');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('enter'),1300)}
   animNums();animGauge();const fx=afterFx;afterFx=[];fx.forEach(f=>f())}
 // contador animado de números
@@ -722,7 +722,9 @@ function warmDlg(){
    <div class="row" style="margin-top:16px"><div class="grow"></div><button class="btn" onclick="$('#dlg').close()">¡Listo!</button></div>`;
   $('#dlg').showModal();
 }
-function setStart(){const v=$('#st').value;if(!v)return;const m=iso(mondayOf(parseD(v)));if(m!==v)toast('Ajustado al lunes '+dShort(parseD(m)));S.start=m;delete S.race;delete S.seq;save();render(true);toast('Plan iniciado 🎉')}
+function setStart(){const v=$('#st').value;if(!v)return;const m=iso(mondayOf(parseD(v)));if(m!==v)toast('Ajustado al lunes '+dShort(parseD(m)));const prev=S.start;S.start=m;
+  if(S.race){const r=planFor(S.race,'keep');if(r.err){S.start=prev;toast(r.err);return}S.seq=r.seq||undefined;if(!r.seq)delete S.seq;save();render(true);toast('🏁 Plan de '+NW+' semanas hasta la carrera');return}
+  delete S.seq;save();render(true);toast('Plan iniciado 🎉')}
 
 function vPlan(){
   const pos=curPos();let h=`<div class="hello"><div><div class="mute">${NW} semanas · ${fmt(totals().plan)} km</div><h1>Tu plan</h1></div></div>`,last=0;
