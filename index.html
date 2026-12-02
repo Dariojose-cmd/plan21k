@@ -312,7 +312,7 @@ main{padding-top:2px}
 .ck input:checked+span{text-decoration:line-through;color:var(--mute)}
 nav{width:min(94vw,400px)}
 nav button.fab{flex:0 0 62px;height:62px;margin:-22px 4px 0;border-radius:50%;background:var(--g)!important;color:#fff;box-shadow:0 0 0 5px #10121c,0 10px 22px var(--glow)!important;border:0;overflow:hidden}
-nav button.fab span{font-size:1.4rem;filter:none!important}
+nav button.fab{justify-content:center;align-items:center;padding:0}nav button.fab svg{display:block;transform:translateX(1px)}
 nav button.fab.on{transform:scale(1.06)}
 .steps span strong{color:var(--ink)}
 
@@ -337,7 +337,7 @@ html.lite .rip{display:none}
 <nav id="nav"><div id="navInd"></div>
   <button data-t="hoy" class="on"><span>🏠</span>Hoy</button>
   <button data-t="plan"><span>📅</span>Plan</button>
-  <button data-t="timer" class="fab"><span>▶</span></button>
+  <button data-t="timer" class="fab" aria-label="Cronómetro"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2z" fill="#fff"/></svg></button>
   <button data-t="mas"><span>📊</span>Progreso</button>
   <button data-t="guia"><span>📘</span>Guía</button>
 </nav>
