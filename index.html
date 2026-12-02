@@ -756,7 +756,8 @@ function openLog(id,pre){
   $('#rpe').onclick=e=>{const b=e.target.closest('button');if(!b)return;rpe=+b.textContent;[...$('#rpe').children].forEach(x=>x.classList.toggle('on',x===b))};
   $('#lc').onclick=()=>$('#dlg').close();
   if($('#lu'))$('#lu').onclick=()=>{delete S.log[id];save();$('#dlg').close();render()};
-  $('#ls').onclick=()=>{const k0=streak().cur,m0=medals().filter(m=>m.ok).length;S.log[id]={done:true,km:isRun?parseFloat($('#lk').value)||s.km:null,min:isRun?parseFloat($('#lm').value)||null:null,rpe,notes:$('#ln').value.trim(),at:iso(new Date())};
+  $('#ls').onclick=()=>{if(isRun&&pre&&pre._full&&rpe){const P=pf();if(rpe<=5)setPf({pv:P.pv+.2,easy:false});else if(rpe<=6&&P.easy)setPf({easy:false});else if(rpe>=8)setPf({pv:P.pv-.3});}
+    const k0=streak().cur,m0=medals().filter(m=>m.ok).length;S.log[id]={done:true,km:isRun?parseFloat($('#lk').value)||s.km:null,min:isRun?parseFloat($('#lm').value)||null:null,rpe,notes:$('#ln').value.trim(),at:iso(new Date())};
     save();$('#dlg').close();
     const wkDone=DAYS.every(([kk])=>W[kk].type==='descanso'||(S.log[w+'-'+kk]||{}).done);
     fxAt(`[data-id="${id}"]`,'pop',45);render();
@@ -767,7 +768,7 @@ function openLog(id,pre){
       else if(wkDone){setTimeout(bigConfetti,350);toast(`🔥 ¡Semana ${w} completa!`)}
       else toast(k1>1?`¡Guardada! 🔥 Racha de ${k1}`:'¡Sesión guardada! 💪');
       fxAt('.schip','pop',30)}};
-  $('#dlg').showModal();
+  openDlg();
 }
 
 // ---------- FUERZA ----------
@@ -809,13 +810,17 @@ function goalMin(s){if(!s.t)return null;const m=String(s.t).match(/(?:(\d+)\s*h\
 /* ---------- MI MÁQUINA (caminadora) ---------- */
 function mq(){return {spd:[4,6,8,10,12],inc:[2,4,6,8,10],step:.1,walk:5,incl:1,max:12,...(S.mq||{})}}
 function tMid(s){if(!s.t)return null;const m=String(s.t).match(/(?:(\d+)\s*h\s*)?(\d+)(?:\s*[–-]\s*(\d+))?/);if(!m)return null;const h=(+(m[1]||0))*60;return h+((+m[2])+(+(m[3]||m[2])))/2}
+/* ---------- RITMO PERSONAL: la app aprende de cada sesión ---------- */
+const pf=()=>({pv:6.5,easy:false,...(S.pf||{})});
+function setPf(o,msg){const M=mq(),P={...pf(),...o};P.pv=Math.round(Math.min(M.max,Math.max((M.walk||5)+.5,P.pv))*10)/10;S.pf=P;save();if(msg)toast(msg)}
+function sessIv(s){const P=pf();if(s.iv)return P.easy?[Math.max(2,s.iv[0]-3),s.iv[1]+1]:s.iv;return P.easy?[5,1]:null}
 function lastRpe(){const r=Object.entries(S.log).filter(([id,L])=>L.done&&L.rpe&&L.at).sort((a,b)=>a[1].at<b[1].at?1:-1)[0];return r?r[1].rpe:null}
 function tread(s){if(!s||s.type!=='run')return null;const M=mq(),T=tMid(s);let vr;
   const fr=s.iv?s.iv[0]/(s.iv[0]+s.iv[1]):1;
   if(T)vr=(s.km*60/T-(1-fr)*M.walk)/fr;else vr=S.lastVr||8;
-  const rp=lastRpe();let adj=0;if(rp>=8)adj=-.3;else if(rp&&rp<=4)adj=.2;vr+=adj;
+  const P=pf(),plan=vr;vr=Math.min(vr,P.pv); // nunca más rápido que tu ritmo personal
   const st=M.step||.1;vr=Math.min(M.max,Math.max(M.walk+.5,Math.round(vr/st)*st));
-  return {vr:+vr.toFixed(1),vw:s.iv?M.walk:null,inc:M.incl,adj}}
+  const iv=sessIv(s);return {vr:+vr.toFixed(1),vw:iv?M.walk:null,inc:M.incl,plan:+plan.toFixed(1),iv}}
 function keyTxt(v,keys,step){const k=[0,...(keys||[])].reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a),n=Math.round((v-k)/(step||.1));
   if(k===0)return n?`▲×${n} desde 0`:'en 0';return n===0?`tecla <b>${k}</b>`:`tecla <b>${k}</b> y ${n>0?'▲':'▼'}×${Math.abs(n)}`}
 function spdTxt(ph){const t=TM.sess&&TM.sess.tr;if(!t)return'';const M=mq(),v=ph==='walk'?t.vw:t.vr;if(v==null)return'';
@@ -827,26 +832,42 @@ function mqDlg(){const M=mq();
    <div class="row"><div class="grow"><label>Cada ▲ sube</label><div class="seg" id="mqst" style="margin:0">${[.1,.5,1].map(v=>`<button type="button" class="${M.step==v?'on':''}" data-v="${v}">${fmt(v)}</button>`).join('')}</div></div></div>
    <div class="row"><div class="grow"><label>Caminata (km/h)</label><input id="mqw" type="number" step="0.5" inputmode="decimal" value="${M.walk}"></div>
    <div class="grow"><label>Inclinación del plan</label><input id="mqn" type="number" step="0.5" inputmode="decimal" value="${M.incl}"></div></div>
-   <label>Velocidad máxima (km/h)</label><input id="mqx" type="number" step="0.5" inputmode="decimal" value="${M.max}">
-   <p class="mute" style="font-size:.78rem;margin:10px 0 0">💡 La velocidad de trote se calcula con los km y minutos de cada sesión. Si tu último esfuerzo fue 8 o más, baja 0,3 km/h; si fue 4 o menos, sube 0,2.</p>
+   <div class="row"><div class="grow"><label>🏃 Tu trote (km/h)</label><input id="mqp" type="number" step="0.1" inputmode="decimal" value="${pf().pv}"></div><div class="grow"><label>Velocidad máxima</label><input id="mqx" type="number" step="0.5" inputmode="decimal" value="${M.max}"></div></div>
+   <label class="nrow" style="margin-top:10px"><input type="checkbox" id="mqe" ${pf().easy?'checked':''}><div><b>🌱 Modo suave</b><small>Bloques de trote 3 min más cortos y 1 min más de caminata</small></div></label>
+   <p class="mute" style="font-size:.78rem;margin:10px 0 0">💡 La app aprende de ti: si completas una sesión con esfuerzo 5 o menos, sube 0,2 km/h; con 8 o más, baja 0,3. Si paras antes y fue muy rápido, baja 0,5. Nunca pasa la velocidad del plan.</p>
    <div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="mqok">Guardar ✓</button></div>`;
   let st=M.step;$('#mqst').onclick=e=>{const b=e.target.closest('button');if(!b)return;st=+b.dataset.v;[...$('#mqst').children].forEach(x=>x.classList.toggle('on',x===b))};
   const nums=v=>v.split(/[,;\s]+/).map(x=>parseFloat(x.replace(',','.'))).filter(x=>!isNaN(x)).sort((a,b)=>a-b);
-  $('#mqok').onclick=()=>{S.mq={spd:nums($('#mqs').value),inc:nums($('#mqi').value),step:st,walk:parseFloat($('#mqw').value)||5,incl:parseFloat($('#mqn').value)||0,max:parseFloat($('#mqx').value)||12};save();$('#dlg').close();render();toast('Máquina guardada 🛞')};
+  $('#mqok').onclick=()=>{S.mq={spd:nums($('#mqs').value),inc:nums($('#mqi').value),step:st,walk:parseFloat($('#mqw').value)||5,incl:parseFloat($('#mqn').value)||0,max:parseFloat($('#mqx').value)||12};setPf({pv:parseFloat($('#mqp').value)||pf().pv,easy:$('#mqe').checked});$('#dlg').close();render();toast('Máquina guardada 🛞')};
   $('#dlg').showModal()}
 function goSession(id){
   if(TM.on&&!(TM.sess&&TM.sess.id===id)){toast('Detén primero el cronómetro');go('timer');return}
   const [w,k]=id.split('-'),s=PLAN[w-1][k],g=goalMin(s);
   if(!TM.on){TM.sess={id,goal:g?g*60:null,tr:tread(s),lbl:`Sem ${w} · ${DAYS.find(x=>x[0]===k)[1]} · ${fmt(s.km)} km`};
-    if(s.iv){TM.run=s.iv[0];TM.walk=s.iv[1]}else{TM.run=g||30;TM.walk=0}}
+    const iv=sessIv(s);if(iv){TM.run=iv[0];TM.walk=iv[1]}else{TM.run=g||30;TM.walk=0}
+    if(pf().easy)TM.sess.lbl+=' · 🌱 modo suave'}
   go('timer');
 }
+function whyDlg(id,pre,half){
+  const P=pf();
+  $('#dlgBody').innerHTML=`<div style="text-align:center"><div style="font-size:2.6rem">💪</div><h2 style="margin:4px 0">¡Bien por intentarlo!</h2><div class="mute">¿Qué pasó? Así ajusto tus próximas sesiones.</div></div>
+   <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+   <button class="btn sec" data-r="fast">🥵 Muy rápido, me faltó el aire</button><button class="btn sec" data-r="tired">😮‍💨 Me cansé en general</button><button class="btn sec" data-r="pain">🤕 Sentí dolor</button><button class="btn sec" data-r="other">⏰ Otra razón (tiempo, interrupción)</button></div>`;
+  $('#dlgBody').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;$('#dlgBody').onclick=null;const r=b.dataset.r;let msg='';
+    if(r==='fast'){setPf({pv:P.pv-.5,easy:P.easy||half});msg=`Listo: trote a ${fmt(pf().pv)} km/h${pf().easy?' y modo suave 🌱':''}`}
+    else if(r==='tired'){setPf({pv:P.pv-.3,easy:P.easy||half});msg=`Ajustado: trote a ${fmt(pf().pv)} km/h${pf().easy?' y modo suave 🌱':''}`}
+    else if(r==='pain'){$('#dlgBody').innerHTML=`<h2 style="margin:0 0 8px">🤕 Cuida ese dolor</h2><div class="steps"><div><b>1</b>Hoy no fuerces: descansa y pon hielo 15 min si hay inflamación.</div><div><b>2</b>Si mañana sigue o empeora, no corras y consulta a un médico o fisioterapeuta.</div><div><b>3</b>Dolor muscular leve es normal; dolor agudo, en articulaciones o que te hace cojear, no.</div></div><div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn" id="pok">Entendido</button></div>`;$('#pok').onclick=()=>openLog(id,pre);return}
+    openLog(id,pre);if(msg)setTimeout(()=>toast(msg),400)};
+  openDlg()}
 function endSess(e){e&&e.stopPropagation();TM.sess=null;TM.run=6;TM.walk=1;render()}
 function finishSess(auto){
   clearInterval(TM.int);TM.on=false;try{wake&&wake.release()}catch(e){}
-  const id=TM.sess.id,min=Math.max(1,Math.round(TM.tot/60));TM.sess=null;TM.run=6;TM.walk=1;
+  const ss=TM.sess,id=ss.id,min=Math.max(1,Math.round(TM.tot/60)),fr=TM.walk>0?TM.run/(TM.run+TM.walk):1,tr=ss.tr;
+  const km=tr?Math.round(TM.tot/3600*(fr*tr.vr+(1-fr)*(tr.vw||tr.vr))*10)/10:null,early=!auto&&ss.goal&&TM.tot<ss.goal*.85,half=ss.goal&&TM.tot<ss.goal*.5;
+  TM.sess=null;TM.run=6;TM.walk=1;
+  if(early){render();whyDlg(id,{min,km,_early:1},half);return}
   if(auto){localNote('🏁 ¡Sesión completa!','Abre la app para registrarla ('+min+' min).','tm');beep(880,.25);setTimeout(()=>beep(1100,.25),280);setTimeout(()=>beep(1320,.5),560);vib([300,120,300,120,600]);bigConfetti()}
-  render();setTimeout(()=>openLog(id,{min}),auto?600:0);
+  render();setTimeout(()=>openLog(id,{min,km,_full:auto?1:0}),auto?600:0);
 }
 function goTimer(r,w){if(!TM.on){TM.run=r;TM.walk=w}go('timer')}
 const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
