@@ -249,6 +249,7 @@ main{padding-top:2px}
 .dc.miss i{border-color:#fb7185;color:#fb7185}
 .dc:active i{transform:scale(.9)}
 .tip .x{border:0;background:none;color:var(--mute);font-size:.9rem;padding:6px;cursor:pointer}
+.wgo{display:block;width:100%;margin-top:14px}
 .wdots{display:flex;justify-content:center;gap:6px;margin-top:8px}.wdots i{width:22px;height:5px;border-radius:4px;background:rgba(255,255,255,.12)}.wdots i.on{background:var(--s2)}.wdots i.ok{background:var(--ok,#22c55e)}
 .wspd{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:.9rem}.wspd small{color:var(--mute);font-size:.74rem}
 .nlist{margin-top:10px;display:flex;flex-direction:column;gap:6px}
@@ -941,7 +942,31 @@ function askWarm(kind,then){
    <div class="col" style="display:flex;flex-direction:column;gap:8px;margin-top:16px"><button class="btn" id="wno">No, guíame paso a paso</button><button class="btn sec" id="wyes">Sí, ya calenté ✓</button></div>`;
   $('#wyes').onclick=()=>{localStorage.setItem('plan21k_warm',iso(today0()));$('#dlg').close();then()};
   $('#wno').onclick=()=>warmRun(kind,then);openDlg()}
+/* Pasos guiados: cada ejercicio espera a que toques ▶ Empezar */
 let wT=null;
+function runSteps(o){
+  const steps=o.steps,M=mq();let i=0,end=0,left=steps[0].sec,st='ready'; // ready | run | pause
+  const stop=()=>clearInterval(wT);
+  const fin=()=>{stop();$('#dlg').close();o.done&&o.done()};
+  const ring=()=>{const x=$('#wx');if(x)x.textContent=mmss(left);const p=$('#wProg');if(p)p.style.strokeDashoffset=553*(1-left/steps[i].sec)};
+  const show=()=>{const S0=steps[i];
+    $('#dlgBody').innerHTML=`<div class="lbl" style="text-align:center">${o.title} · ${i+1} de ${steps.length}${S0.sub?' · '+S0.sub:''}</div>
+     <div class="wdots">${steps.map((_,j)=>`<i class="${j<i?'ok':j===i?'on':''}"></i>`).join('')}</div>
+     <h2 style="margin:8px 0 2px;text-align:center">${S0.ic||''} ${S0.t}</h2>
+     <div class="tring ${st==='run'?'walk':'idle'}" style="width:170px;height:170px"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="wProg" cx="100" cy="100" r="88" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="${553*(1-left/S0.sec)}"/></svg><div class="timer" id="wx" style="font-size:2.6rem">${mmss(left)}</div></div>
+     ${S0.spd?`<div class="wspd"><span>⚡ <b>${fmt(S0.spd)} km/h</b> · ${keyTxt(S0.spd,M.spd,M.step)}</span><span>⛰️ Inclinación <b>${fmt(S0.inc)}</b></span><small>🔑 Llave → POWER → P1 Manual → START</small></div>`:''}
+     <div class="mute" style="text-align:center;font-size:.88rem;margin-top:8px">${S0.d}</div>
+     <button class="btn big wgo ${st==='run'?'sec':''}" id="wgo">${st==='ready'?'▶ Empezar':st==='run'?'⏸️ Pausar':'▶ Seguir'}</button>
+     <div class="row" style="margin-top:10px"><button class="btn sec sm" id="wsk">${o.skipTxt||'Salir'}</button><div class="grow"></div><button class="btn sec sm" id="wnx">Saltar este ›</button></div>`;
+    $('#wgo').onclick=()=>{if(st==='run'){st='pause';left=Math.max(1,Math.ceil((end-Date.now())/1000));stop();show();return}
+      st='run';end=Date.now()+left*1000;beep(880,.15);show();tick0()};
+    $('#wsk').onclick=()=>{stop();if(o.skip)o.skip();else $('#dlg').close()};
+    $('#wnx').onclick=()=>next(false)};
+  const next=(auto)=>{stop();i++;if(i>=steps.length){if(auto){beep(880,.25);setTimeout(()=>beep(1320,.4),280);vib([200,80,400])}fin();return}
+    if(auto){beep(800,.3);vib(300);localNote('✅ ¡Bien! Ahora: '+(steps[i].ic||'')+' '+steps[i].t,'Toca ▶ Empezar cuando estés listo.','steps')}
+    st='ready';left=steps[i].sec;show()};
+  const tick0=()=>{stop();wT=setInterval(()=>{if(!$('#dlg').open){stop();return}left=Math.max(0,Math.ceil((end-Date.now())/1000));if(left<=0){next(true);return}ring()},250)};
+  show();openDlg()}
 function warmRun(kind,then){
   const M=mq(),ws=Math.min(M.max,(M.walk||5)+.5);
   const steps=kind==='fuerza'?[
@@ -955,31 +980,11 @@ function warmRun(kind,then){
     {ic:'🦵',t:'Círculos de rodillas',d:'Pies juntos, manos sobre las rodillas.',sec:30},
     {ic:'🦿',t:'Balanceo de piernas',d:'Adelante y atrás, apóyate en la máquina. 15 s cada pierna.',sec:30},
     {ic:'🔄',t:'Círculos de cadera',d:'Manos en la cintura, amplios y lentos.',sec:30}];
-  let i=0,end=0;
-  const fin=()=>{clearInterval(wT);localStorage.setItem('plan21k_warm',iso(today0()));beep(880,.25);setTimeout(()=>beep(1320,.4),280);vib([200,80,400]);$('#dlg').close();confetti(innerWidth/2,innerHeight/2,40);toast('🔥 ¡Calentamiento listo! A entrenar');setTimeout(then,350)};
-  const show=()=>{const S0=steps[i];end=Date.now()+S0.sec*1000;
-    $('#dlgBody').innerHTML=`<div class="lbl" style="text-align:center">Calentamiento · ${i+1} de ${steps.length}</div>
-     <div class="wdots">${steps.map((_,j)=>`<i class="${j<i?'ok':j===i?'on':''}"></i>`).join('')}</div>
-     <h2 style="margin:8px 0 2px;text-align:center">${S0.ic} ${S0.t}</h2>
-     <div class="tring walk" style="width:170px;height:170px"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="wProg" cx="100" cy="100" r="88" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="0"/></svg><div class="timer" id="wx" style="font-size:2.6rem">${mmss(S0.sec)}</div></div>
-     ${S0.spd?`<div class="wspd"><span>⚡ <b>${fmt(S0.spd)} km/h</b> · ${keyTxt(S0.spd,M.spd,M.step)}</span><span>⛰️ Inclinación <b>${fmt(S0.inc)}</b></span><small>🔑 Llave → POWER → P1 Manual → START</small></div>`:''}
-     <div class="mute" style="text-align:center;font-size:.88rem;margin-top:8px">${S0.d}</div>
-     <div class="row" style="margin-top:14px"><button class="btn sec" id="wsk">Saltar todo</button><div class="grow"></div><button class="btn sec" id="wnx">Siguiente ›</button></div>`;
-    $('#wsk').onclick=fin;$('#wnx').onclick=()=>{end=0}};
-  show();openDlg();clearInterval(wT);
-  wT=setInterval(()=>{if(!$('#dlg').open){clearInterval(wT);return}const left=Math.max(0,Math.ceil((end-Date.now())/1000));
-    if(left<=0){i++;if(i>=steps.length){fin();return}beep(800,.3);vib(300);localNote(steps[i].ic+' '+steps[i].t,steps[i].d,'warm');show();return}
-    const x=$('#wx');if(x)x.textContent=mmss(left);const p=$('#wProg');if(p)p.style.strokeDashoffset=553*(1-left/steps[i].sec)},250)}
+  runSteps({title:'Calentamiento',steps,skipTxt:'Saltar todo',skip:()=>{localStorage.setItem('plan21k_warm',iso(today0()));$('#dlg').close();then()},
+    done:()=>{localStorage.setItem('plan21k_warm',iso(today0()));confetti(innerWidth/2,innerHeight/2,40);toast('🔥 ¡Calentamiento listo! A entrenar');setTimeout(then,350)}})}
 function stretchRun(){
-  const steps=[];STRETCH.forEach(s=>{steps.push([s[0],'Lado 1',s[1]]);steps.push([s[0],'Lado 2',s[1]])});
-  let i=0,left=30;
-  const show=()=>{$('#dlgBody').innerHTML=`<div class="lbl" style="text-align:center">${i+1} de ${steps.length} · ${steps[i][1]}</div><h2 style="margin:6px 0;text-align:center">${steps[i][0]}</h2>
-    <div class="tring walk" style="width:170px;height:170px"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle id="tProg" cx="100" cy="100" r="88" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="${553*(1-left/30)}"/></svg><div class="timer" id="sx">${left}</div></div>
-    <div class="mute" style="text-align:center;font-size:.85rem">${steps[i][2]}</div><div class="row" style="margin-top:14px"><button class="btn sec" id="sq">Salir</button><div class="grow"></div><button class="btn sec" id="sn">Siguiente ›</button></div>`;
-    $('#sq').onclick=()=>{clearInterval(stT);$('#dlg').close()};$('#sn').onclick=()=>{left=1}};
-  show();$('#dlg').showModal();clearInterval(stT);
-  stT=setInterval(()=>{left--;if(left<=0){beep(800,.3);vib(300);i++;left=30;if(i>=steps.length){clearInterval(stT);$('#dlg').close();bigConfetti();toast('Estiramientos completados 🧘');return}show()}else{$('#sx').textContent=left;const p=$('#tProg');if(p)p.style.strokeDashoffset=553*(1-left/30)}},1000);
-}
+  const steps=[];STRETCH.forEach(x=>{['Lado 1','Lado 2'].forEach(l=>steps.push({ic:'🧘',t:x[0],sub:l,d:x[1],sec:30}))});
+  runSteps({title:'Estiramientos',steps,done:()=>{bigConfetti();toast('Estiramientos completados 🧘')}})}
 
 // ---------- PROGRESO ----------
 function vMas(){
